@@ -1,0 +1,1102 @@
+# 🤖 Copilot CLI Session
+
+> [!NOTE]
+> - **Session ID:** `236d6f6b-0725-4d1b-87ed-ef8d24904862`  
+> - **Started:** 4/13/2026, 5:51:19 AM  
+> - **Duration:** 1m 11s  
+> - **Exported:** 4/13/2026, 5:52:31 AM  
+
+---
+
+<sub>⏱️ 1s</sub>
+
+### 👤 User
+
+Read the file /tmp/prompt_a588b2ce.txt for your full task instructions. Follow them precisely.
+
+---
+
+<sub>⏱️ 5s</sub>
+
+### 💬 Copilot
+
+I’m pulling in the task brief and the repo state first so I can make the right change in one pass.
+
+---
+
+<sub>⏱️ 5s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/prompt_a588b2ce.txt.**
+
+/tmp/prompt_a588b2ce.txt
+
+<details>
+<summary>74 lines</summary>
+
+````
+1. You are an expert software engineer working in a repository to fix a reported issue.
+2. 
+3. Your task is to read the issue description, inspect the relevant code and tests, and implement the smallest correct patch.
+4. 
+5. ## Repository
+6. - Repo: psf/requests
+7. - Local repo: /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo  (read & edit files here)
+8. - Docker container: bugbash-5e7dc055  (test here, repo mounted at /repo)
+9. 
+10. ## Problem Statement
+11. ## Digest authentication broken after upgrade - servers rejecting auth
+12. 
+13. After upgrading to the latest version of requests, I'm seeing intermittent issues with digest authentication against several of our internal services. The authentication handshake seems to complete, but some of our stricter reverse proxies and API gateways are now rejecting the authorization headers that requests sends.
+14. 
+15. I dug into the headers a bit using Wireshark and noticed that the format of the digest authorization header seems to have changed slightly. Specifically, the `qop` parameter in the `Authorization: Digest ...` header used to look like `qop="auth"` (with the value in quotes) and now it appears as `qop=auth` without quotes.
+16. 
+17. Our nginx proxy and a couple of Java-based services are apparently strict about the format and are rejecting the unquoted version. When I use an older version of requests (2.31.x), everything works fine.
+18. 
+19. I'm not 100% sure what changed or why - maybe something related to HTTP standards compliance? I recall reading that different RFCs say different things about quoting in digest auth. But regardless, this is breaking our production systems that rely on digest auth with stricter servers.
+20. 
+21. Here's roughly what I'm doing:
+22. 
+23. ```python
+24. import requests
+25. from requests.auth import HTTPDigestAuth
+26. 
+27. response = requests.get(
+28.     'https://our-internal-api.example.com/data',
+29.     auth=HTTPDigestAuth('service-account', 'secret')
+30. )
+31. # Used to get 200, now getting 400 Bad Request from the proxy
+32. print(response.status_code)
+33. ```
+34. 
+35. Environment:
+36. - Python 3.10.12
+37. - requests latest from pip
+38. - Ubuntu 22.04
+39. - nginx 1.24.0 as reverse proxy
+40. 
+41. Is this an intentional change? If so, is there a way to get the old quoting behavior back? Many servers out there apparently expect the quoted format even if some RFC says otherwise.
+42. 
+43. ## Setup (if needed)
+44. ```bash
+45. docker exec bugbash-5e7dc055 bash -c "cd /repo && pip install -e ."
+46. ```
+47. 
+48. ## Testing
+49. Files are bind-mounted — edits in /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo are immediately visible
+50. in the container. No sync step is needed.
+51. ```bash
+52. docker exec bugbash-5e7dc055 bash -c "cd /repo && python3 -m pytest tests/test_requests.py::TestRequests::test_DIGESTAUTH_QUOTES_QOP_VALUE -xvs"
+53. ```
+54. 
+55. ## Workflow
+56. 1. **Explore**: Read and explore the local repo at /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo.
+57. 2. **Root Cause**: Analyze the problem statement to identify the root cause.
+58. 3. **Write a Verification Test**: Write a small focused test that reproduces the bug.
+59.    - The test should FAIL on the current code and PASS after your fix.
+60.    - Run the test to confirm it fails.
+61. 4. **Fix the Bug**: Edit the necessary files in /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo.
+62. 5. **Validate**: Run tests to confirm your fix works and nothing else breaks:
+63.    docker exec bugbash-5e7dc055 bash -c "cd /repo && python3 -m pytest tests/test_requests.py::TestRequests::test_DIGESTAUTH_QUOTES_QOP_VALUE -xvs"
+64. 6. **Iterate** until all tests pass.
+65. 7. **Remove Your Verification Test**: Revert ALL test changes.
+66.    Use `git checkout -- <test_file>` in /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo to revert each test file.
+67. 8. **Final Patch**: Run `cd /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo && git diff` to output the final patch
+68.    (bug fix only, no test additions).
+69. 
+70. IMPORTANT:
+71. - Only modify files necessary to fix the bug.
+72. - The verification test is for development only — remove it before the final patch.
+73. - Ensure ALL existing tests still pass.
+74.
+````
+
+</details>
+
+
+---
+
+<sub>⏱️ 5s</sub>
+
+### ✅ `bash`
+
+**Check git status**
+
+$ git --no-pager status --short && printf '\n---\n' && git --no-pager status --short --branch
+
+<details>
+<summary>5 lines</summary>
+
+```
+?? final_prompt.txt
+
+---
+## main
+?? final_prompt.txt
+<exited with exit code 0>
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 11s</sub>
+
+### 💬 Copilot
+
+I found the issue brief: this is a digest auth regression around `qop` quoting. Next I’m tracing the header construction and the existing digest-auth tests so I can add a temporary reproducer before patching.
+
+---
+
+<sub>⏱️ 11s</sub>
+
+### ✅ `rg`
+
+**/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src**
+
+<details>
+<summary>Arguments</summary>
+
+```json
+{
+  "pattern": "qop|Digest",
+  "path": "/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src",
+  "output_mode": "content",
+  "glob": "**/*.py",
+  "-n": true,
+  "head_limit": 200
+}
+```
+
+</details>
+
+<details>
+<summary>14 lines</summary>
+
+```
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/__init__.py:176:from .auth import HTTPBasicAuth, HTTPBearerAuth, HTTPDigestAuth
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/api.py:31:    :param auth: (optional) Auth tuple to enable Basic/Digest/Custom HTTP Auth.
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/sessions.py:539:            Basic/Digest/Custom HTTP Auth.
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/models.py:595:          ``HTTPBearerAuth``, ``HTTPDigestAuth``)
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py:161:class HTTPDigestAuth(AuthBase):
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py:162:    """Attaches HTTP Digest Authentication to the given Request object."""
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py:233:        qop = self._thread_local.chal.get("qop")
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py:277:        if not qop:
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py:279:        elif qop == "auth" or "auth" in qop.split(","):
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py:299:        if qop:
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py:300:            # RFC 7616 Section 3.4: message-qop is a token, not a quoted-string
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py:301:            base += f", qop=auth, nc={ncvalue}, cnonce=\"{cnonce}\""
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py:303:        return f"Digest {base}"
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py:363:            # In the case of HTTPDigestAuth being reused and the body of
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 11s</sub>
+
+### ✅ `rg`
+
+**/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests**
+
+<details>
+<summary>Arguments</summary>
+
+```json
+{
+  "pattern": "DIGESTAUTH|digest auth|HTTPDigestAuth|qop",
+  "path": "/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests",
+  "output_mode": "content",
+  "glob": "**/*.py",
+  "-n": true,
+  "head_limit": 200
+}
+```
+
+</details>
+
+<details>
+<summary>18 lines</summary>
+
+```
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_lowlevel.py:128:    """Ensure we correctly reset num_401_calls after a successful digest auth,
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_lowlevel.py:129:    followed by a 302 redirect to another digest auth prompt.
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_lowlevel.py:137:                b'realm="me@kennethreitz.com", qop=auth\r\n\r\n')
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_lowlevel.py:150:    auth = requests.auth.HTTPDigestAuth('user', 'pass')
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_lowlevel.py:200:                b'realm="me@kennethreitz.com", qop=auth\r\n\r\n')
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_lowlevel.py:206:    auth = requests.auth.HTTPDigestAuth('user', 'pass')
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_lowlevel.py:247:                     b'realm="me@kennethreitz.com", qop=auth\r\n\r\n')
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_lowlevel.py:249:    auth = requests.auth.HTTPDigestAuth('user', 'pass')
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py:21:from requests.auth import HTTPDigestAuth, _basic_auth_str
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py:750:            auth = HTTPDigestAuth("user", "pass")
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py:761:            s.auth = HTTPDigestAuth("user", "pass")
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py:768:            auth = HTTPDigestAuth("user", "pass")
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py:778:            auth = HTTPDigestAuth("user", "pass")
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py:785:            auth = HTTPDigestAuth("user", "pass")
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py:794:    def test_DIGESTAUTH_WRONG_HTTP_401_GET(self, httpbin):
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py:796:            auth = HTTPDigestAuth("user", "wrongpass")
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py:810:    def test_DIGESTAUTH_QUOTES_QOP_VALUE(self, httpbin):
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py:812:            auth = HTTPDigestAuth("user", "pass")
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 14s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py.**
+
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py (lines 220-310)
+
+<details>
+<summary>91 lines</summary>
+
+```
+220.                 return hashlib.sha512(x).hexdigest()
+221. 
+222.             return sha512_utf8
+223. 
+224.         return None
+225. 
+226.     def build_digest_header(self, method, url):
+227.         """
+228.         :rtype: str
+229.         """
+230. 
+231.         realm = self._thread_local.chal["realm"]
+232.         nonce = self._thread_local.chal["nonce"]
+233.         qop = self._thread_local.chal.get("qop")
+234.         algorithm = self._thread_local.chal.get("algorithm")
+235.         opaque = self._thread_local.chal.get("opaque")
+236. 
+237.         if algorithm is None:
+238.             _algorithm = "MD5"
+239.         else:
+240.             _algorithm = algorithm.upper()
+241. 
+242.         hash_utf8 = self._get_hash_function(_algorithm)
+243. 
+244.         KD = lambda s, d: hash_utf8(f"{s}:{d}")  # noqa:E731
+245. 
+246.         if hash_utf8 is None:
+247.             return None
+248. 
+249.         # XXX not implemented yet
+250.         entdig = None
+251.         p_parsed = urlparse(url)
+252.         #: path is request-uri defined in RFC 2616 which should not be empty
+253.         path = p_parsed.path or "/"
+254.         if p_parsed.query:
+255.             path += f"?{p_parsed.query}"
+256. 
+257.         A1 = f"{self.username}:{realm}:{self.password}"
+258.         A2 = f"{method}:{path}"
+259. 
+260.         HA1 = hash_utf8(A1)
+261.         HA2 = hash_utf8(A2)
+262. 
+263.         if nonce == self._thread_local.last_nonce:
+264.             self._thread_local.nonce_count += 1
+265.         else:
+266.             self._thread_local.nonce_count = 1
+267.         ncvalue = f"{self._thread_local.nonce_count:08x}"
+268.         s = str(self._thread_local.nonce_count).encode("utf-8")
+269.         s += nonce.encode("utf-8")
+270.         s += time.ctime().encode("utf-8")
+271.         s += os.urandom(8)
+272. 
+273.         cnonce = hashlib.sha1(s).hexdigest()[:16]
+274.         if _algorithm.endswith("-SESS"):
+275.             HA1 = hash_utf8(f"{HA1}:{nonce}:{cnonce}")
+276. 
+277.         if not qop:
+278.             respdig = KD(HA1, f"{nonce}:{HA2}")
+279.         elif qop == "auth" or "auth" in qop.split(","):
+280.             noncebit = f"{nonce}:{ncvalue}:{cnonce}:auth:{HA2}"
+281.             respdig = KD(HA1, noncebit)
+282.         else:
+283.             # XXX handle auth-int.
+284.             return None
+285. 
+286.         self._thread_local.last_nonce = nonce
+287. 
+288.         # XXX should the partial digests be encoded too?
+289.         base = (
+290.             f'username="{self.username}", realm="{realm}", nonce="{nonce}", '
+291.             f'uri="{path}", response="{respdig}"'
+292.         )
+293.         if opaque:
+294.             base += f', opaque="{opaque}"'
+295.         if algorithm:
+296.             base += f', algorithm="{algorithm}"'
+297.         if entdig:
+298.             base += f', digest="{entdig}"'
+299.         if qop:
+300.             # RFC 7616 Section 3.4: message-qop is a token, not a quoted-string
+301.             base += f", qop=auth, nc={ncvalue}, cnonce=\"{cnonce}\""
+302. 
+303.         return f"Digest {base}"
+304. 
+305.     def handle_redirect(self, r, **kwargs):
+306.         """Reset num_401_calls counter on redirects."""
+307.         if r.is_redirect:
+308.             self._thread_local.num_401_calls = 1
+309. 
+310.     def handle_401(self, r, **kwargs):
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 14s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py.**
+
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py (lines 730-830)
+
+<details>
+<summary>101 lines</summary>
+
+```
+730.             fp.write("login user\n")
+731.             fp.write("password pass\n")
+732.             fp.close()
+733.             netrc_file = fp.name
+734. 
+735.         old_netrc = os.environ.get("NETRC", "")
+736.         os.environ["NETRC"] = netrc_file
+737. 
+738.         try:
+739.             # Should use netrc
+740.             # Make sure that we don't use the example.com credentails
+741.             # for the request
+742.             r = requests.get(url)
+743.             assert r.status_code == 200
+744.         finally:
+745.             os.environ["NETRC"] = old_netrc
+746.             os.unlink(netrc_file)
+747. 
+748.     def test_DIGEST_HTTP_200_OK_GET(self, httpbin):
+749.         for authtype in self.digest_auth_algo:
+750.             auth = HTTPDigestAuth("user", "pass")
+751.             url = httpbin("digest-auth", "auth", "user", "pass", authtype, "never")
+752. 
+753.             r = requests.get(url, auth=auth)
+754.             assert r.status_code == 200
+755. 
+756.             r = requests.get(url)
+757.             assert r.status_code == 401
+758.             print(r.headers["WWW-Authenticate"])
+759. 
+760.             s = requests.session()
+761.             s.auth = HTTPDigestAuth("user", "pass")
+762.             r = s.get(url)
+763.             assert r.status_code == 200
+764. 
+765.     def test_DIGEST_AUTH_RETURNS_COOKIE(self, httpbin):
+766.         for authtype in self.digest_auth_algo:
+767.             url = httpbin("digest-auth", "auth", "user", "pass", authtype)
+768.             auth = HTTPDigestAuth("user", "pass")
+769.             r = requests.get(url)
+770.             assert r.cookies["fake"] == "fake_value"
+771. 
+772.             r = requests.get(url, auth=auth)
+773.             assert r.status_code == 200
+774. 
+775.     def test_DIGEST_AUTH_SETS_SESSION_COOKIES(self, httpbin):
+776.         for authtype in self.digest_auth_algo:
+777.             url = httpbin("digest-auth", "auth", "user", "pass", authtype)
+778.             auth = HTTPDigestAuth("user", "pass")
+779.             s = requests.Session()
+780.             s.get(url, auth=auth)
+781.             assert s.cookies["fake"] == "fake_value"
+782. 
+783.     def test_DIGEST_STREAM(self, httpbin):
+784.         for authtype in self.digest_auth_algo:
+785.             auth = HTTPDigestAuth("user", "pass")
+786.             url = httpbin("digest-auth", "auth", "user", "pass", authtype)
+787. 
+788.             r = requests.get(url, auth=auth, stream=True)
+789.             assert r.raw.read() != b""
+790. 
+791.             r = requests.get(url, auth=auth, stream=False)
+792.             assert r.raw.read() == b""
+793. 
+794.     def test_DIGESTAUTH_WRONG_HTTP_401_GET(self, httpbin):
+795.         for authtype in self.digest_auth_algo:
+796.             auth = HTTPDigestAuth("user", "wrongpass")
+797.             url = httpbin("digest-auth", "auth", "user", "pass", authtype)
+798. 
+799.             r = requests.get(url, auth=auth)
+800.             assert r.status_code == 401
+801. 
+802.             r = requests.get(url)
+803.             assert r.status_code == 401
+804. 
+805.             s = requests.session()
+806.             s.auth = auth
+807.             r = s.get(url)
+808.             assert r.status_code == 401
+809. 
+810.     def test_DIGESTAUTH_QUOTES_QOP_VALUE(self, httpbin):
+811.         for authtype in self.digest_auth_algo:
+812.             auth = HTTPDigestAuth("user", "pass")
+813.             url = httpbin("digest-auth", "auth", "user", "pass", authtype)
+814. 
+815.             r = requests.get(url, auth=auth)
+816.             assert '"auth"' in r.request.headers["Authorization"]
+817. 
+818.     def test_POSTBIN_GET_POST_FILES(self, httpbin):
+819.         url = httpbin("post")
+820.         requests.post(url).raise_for_status()
+821. 
+822.         post1 = requests.post(url, data={"some": "data"})
+823.         assert post1.status_code == 200
+824. 
+825.         with open("requirements-dev.txt") as f:
+826.             post2 = requests.post(url, files={"some": f})
+827.         assert post2.status_code == 200
+828. 
+829.         post4 = requests.post(url, data='[{"some": "json"}]')
+830.         assert post4.status_code == 200
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 14s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_lowlevel.py.**
+
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_lowlevel.py (lines 120-260)
+
+<details>
+<summary>141 lines</summary>
+
+```
+120.     with server as (host, port):
+121.         url = f"http://{host}:{port}/"
+122.         with pytest.raises(requests.exceptions.InvalidHeader):
+123.             requests.get(url)
+124.         close_server.set()
+125. 
+126. 
+127. def test_digestauth_401_count_reset_on_redirect():
+128.     """Ensure we correctly reset num_401_calls after a successful digest auth,
+129.     followed by a 302 redirect to another digest auth prompt.
+130. 
+131.     See https://github.com/psf/requests/issues/1979.
+132.     """
+133.     text_401 = (b'HTTP/1.1 401 UNAUTHORIZED\r\n'
+134.                 b'Content-Length: 0\r\n'
+135.                 b'WWW-Authenticate: Digest nonce="6bf5d6e4da1ce66918800195d6b9130d"'
+136.                 b', opaque="372825293d1c26955496c80ed6426e9e", '
+137.                 b'realm="me@kennethreitz.com", qop=auth\r\n\r\n')
+138. 
+139.     text_302 = (b'HTTP/1.1 302 FOUND\r\n'
+140.                 b'Content-Length: 0\r\n'
+141.                 b'Location: /\r\n\r\n')
+142. 
+143.     text_200 = (b'HTTP/1.1 200 OK\r\n'
+144.                 b'Content-Length: 0\r\n\r\n')
+145. 
+146.     expected_digest = (b'Authorization: Digest username="user", '
+147.                        b'realm="me@kennethreitz.com", '
+148.                        b'nonce="6bf5d6e4da1ce66918800195d6b9130d", uri="/"')
+149. 
+150.     auth = requests.auth.HTTPDigestAuth('user', 'pass')
+151. 
+152.     def digest_response_handler(sock):
+153.         # Respond to initial GET with a challenge.
+154.         request_content = consume_socket_content(sock, timeout=0.5)
+155.         assert request_content.startswith(b"GET / HTTP/1.1")
+156.         sock.send(text_401)
+157. 
+158.         # Verify we receive an Authorization header in response, then redirect.
+159.         request_content = consume_socket_content(sock, timeout=0.5)
+160.         assert expected_digest in request_content
+161.         sock.send(text_302)
+162. 
+163.         # Verify Authorization isn't sent to the redirected host,
+164.         # then send another challenge.
+165.         request_content = consume_socket_content(sock, timeout=0.5)
+166.         assert b'Authorization:' not in request_content
+167.         sock.send(text_401)
+168. 
+169.         # Verify Authorization is sent correctly again, and return 200 OK.
+170.         request_content = consume_socket_content(sock, timeout=0.5)
+171.         assert expected_digest in request_content
+172.         sock.send(text_200)
+173. 
+174.         return request_content
+175. 
+176.     close_server = threading.Event()
+177.     server = Server(digest_response_handler, wait_to_close_event=close_server)
+178. 
+179.     with server as (host, port):
+180.         url = f'http://{host}:{port}/'
+181.         r = requests.get(url, auth=auth)
+182.         # Verify server succeeded in authenticating.
+183.         assert r.status_code == 200
+184.         # Verify Authorization was sent in final request.
+185.         assert 'Authorization' in r.request.headers
+186.         assert r.request.headers['Authorization'].startswith('Digest ')
+187.         # Verify redirect happened as we expected.
+188.         assert r.history[0].status_code == 302
+189.         close_server.set()
+190. 
+191. 
+192. def test_digestauth_401_only_sent_once():
+193.     """Ensure we correctly respond to a 401 challenge once, and then
+194.     stop responding if challenged again.
+195.     """
+196.     text_401 = (b'HTTP/1.1 401 UNAUTHORIZED\r\n'
+197.                 b'Content-Length: 0\r\n'
+198.                 b'WWW-Authenticate: Digest nonce="6bf5d6e4da1ce66918800195d6b9130d"'
+199.                 b', opaque="372825293d1c26955496c80ed6426e9e", '
+200.                 b'realm="me@kennethreitz.com", qop=auth\r\n\r\n')
+201. 
+202.     expected_digest = (b'Authorization: Digest username="user", '
+203.                        b'realm="me@kennethreitz.com", '
+204.                        b'nonce="6bf5d6e4da1ce66918800195d6b9130d", uri="/"')
+205. 
+206.     auth = requests.auth.HTTPDigestAuth('user', 'pass')
+207. 
+208.     def digest_failed_response_handler(sock):
+209.         # Respond to initial GET with a challenge.
+210.         request_content = consume_socket_content(sock, timeout=0.5)
+211.         assert request_content.startswith(b"GET / HTTP/1.1")
+212.         sock.send(text_401)
+213. 
+214.         # Verify we receive an Authorization header in response, then
+215.         # challenge again.
+216.         request_content = consume_socket_content(sock, timeout=0.5)
+217.         assert expected_digest in request_content
+218.         sock.send(text_401)
+219. 
+220.         # Verify the client didn't respond to second challenge.
+221.         request_content = consume_socket_content(sock, timeout=0.5)
+222.         assert request_content == b''
+223. 
+224.         return request_content
+225. 
+226.     close_server = threading.Event()
+227.     server = Server(digest_failed_response_handler, wait_to_close_event=close_server)
+228. 
+229.     with server as (host, port):
+230.         url = f'http://{host}:{port}/'
+231.         r = requests.get(url, auth=auth)
+232.         # Verify server didn't authenticate us.
+233.         assert r.status_code == 401
+234.         assert r.history[0].status_code == 401
+235.         close_server.set()
+236. 
+237. 
+238. def test_digestauth_only_on_4xx():
+239.     """Ensure we only send digestauth on 4xx challenges.
+240. 
+241.     See https://github.com/psf/requests/issues/3772.
+242.     """
+243.     text_200_chal = (b'HTTP/1.1 200 OK\r\n'
+244.                      b'Content-Length: 0\r\n'
+245.                      b'WWW-Authenticate: Digest nonce="6bf5d6e4da1ce66918800195d6b9130d"'
+246.                      b', opaque="372825293d1c26955496c80ed6426e9e", '
+247.                      b'realm="me@kennethreitz.com", qop=auth\r\n\r\n')
+248. 
+249.     auth = requests.auth.HTTPDigestAuth('user', 'pass')
+250. 
+251.     def digest_response_handler(sock):
+252.         # Respond to GET with a 200 containing www-authenticate header.
+253.         request_content = consume_socket_content(sock, timeout=0.5)
+254.         assert request_content.startswith(b"GET / HTTP/1.1")
+255.         sock.send(text_200_chal)
+256. 
+257.         # Verify the client didn't respond with auth.
+258.         request_content = consume_socket_content(sock, timeout=0.5)
+259.         assert request_content == b''
+260.
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 25s</sub>
+
+### 💬 Copilot
+
+There’s already a higher-level regression check in `tests/test_requests.py`, and the current implementation in `src/requests/auth.py` is explicitly emitting `qop=auth` without quotes. I’m adding a tighter temporary unit-style reproducer around header construction so the failure is unambiguous before patching.
+
+---
+
+<sub>⏱️ 25s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py.**
+
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py (lines 1-80)
+
+<details>
+<summary>80 lines</summary>
+
+```
+1. """Tests for Requests."""
+2. 
+3. import collections
+4. import contextlib
+5. import io
+6. import json
+7. import os
+8. import pickle
+9. import re
+10. import tempfile
+11. import threading
+12. import warnings
+13. from unittest import mock
+14. 
+15. import pytest
+16. import urllib3
+17. from urllib3.util import Timeout as Urllib3Timeout
+18. 
+19. import requests
+20. from requests.adapters import HTTPAdapter
+21. from requests.auth import HTTPDigestAuth, _basic_auth_str
+22. from requests.compat import (
+23.     JSONDecodeError,
+24.     Morsel,
+25.     MutableMapping,
+26.     builtin_str,
+27.     cookielib,
+28.     getproxies,
+29.     is_urllib3_1,
+30.     urlparse,
+31. )
+32. from requests.cookies import cookiejar_from_dict, morsel_to_cookie
+33. from requests.exceptions import (
+34.     ChunkedEncodingError,
+35.     ConnectionError,
+36.     ConnectTimeout,
+37.     ContentDecodingError,
+38.     InvalidHeader,
+39.     InvalidProxyURL,
+40.     InvalidSchema,
+41.     InvalidURL,
+42.     MissingSchema,
+43.     ProxyError,
+44.     ReadTimeout,
+45.     RequestException,
+46.     RetryError,
+47.     Timeout,
+48.     TooManyRedirects,
+49.     UnrewindableBodyError,
+50. )
+51. from requests.exceptions import SSLError as RequestsSSLError
+52. from requests.hooks import default_hooks
+53. from requests.models import PreparedRequest, urlencode
+54. from requests.sessions import SessionRedirectMixin
+55. from requests.structures import CaseInsensitiveDict
+56. 
+57. from . import SNIMissingWarning
+58. from .compat import StringIO
+59. from .testserver.server import TLSServer, consume_socket_content
+60. from .utils import override_environ
+61. 
+62. # Requests to this URL should always fail with a connection timeout (nothing
+63. # listening on that port)
+64. TARPIT = "http://10.255.255.1"
+65. 
+66. # This is to avoid waiting the timeout of using TARPIT
+67. INVALID_PROXY = "http://localhost:1"
+68. 
+69. try:
+70.     from ssl import SSLContext
+71. 
+72.     del SSLContext
+73.     HAS_MODERN_SSL = True
+74. except ImportError:
+75.     HAS_MODERN_SSL = False
+76. 
+77. try:
+78.     requests.pyopenssl
+79.     HAS_PYOPENSSL = True
+80. except AttributeError:
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 25s</sub>
+
+### ✅ `view`
+
+**view the file at /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py.**
+
+/tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py (lines 160-225)
+
+<details>
+<summary>66 lines</summary>
+
+```
+160. 
+161. class HTTPDigestAuth(AuthBase):
+162.     """Attaches HTTP Digest Authentication to the given Request object."""
+163. 
+164.     def __init__(self, username, password):
+165.         self.username = username
+166.         self.password = password
+167.         # Keep state in per-thread local storage
+168.         self._thread_local = threading.local()
+169. 
+170.     def init_per_thread_state(self):
+171.         # Ensure state is initialized just once per-thread
+172.         if not hasattr(self._thread_local, "init"):
+173.             self._thread_local.init = True
+174.             self._thread_local.last_nonce = ""
+175.             self._thread_local.nonce_count = 0
+176.             self._thread_local.chal = {}
+177.             self._thread_local.pos = None
+178.             self._thread_local.num_401_calls = None
+179. 
+180.     def _get_hash_function(self, algorithm):
+181.         """Return the appropriate hash function for the given algorithm name.
+182. 
+183.         Supports MD5, MD5-SESS, SHA, SHA-256, SHA-256-SESS, SHA-512,
+184.         and SHA-512-SESS per RFC 7616.
+185. 
+186.         :param algorithm: Algorithm name from the server challenge.
+187.         :rtype: callable or None
+188.         """
+189.         _algorithm = algorithm.upper()
+190. 
+191.         if _algorithm in ("MD5", "MD5-SESS"):
+192. 
+193.             def md5_utf8(x):
+194.                 if isinstance(x, str):
+195.                     x = x.encode("utf-8")
+196.                 return hashlib.md5(x).hexdigest()
+197. 
+198.             return md5_utf8
+199.         elif _algorithm == "SHA":
+200. 
+201.             def sha_utf8(x):
+202.                 if isinstance(x, str):
+203.                     x = x.encode("utf-8")
+204.                 return hashlib.sha1(x).hexdigest()
+205. 
+206.             return sha_utf8
+207.         elif _algorithm in ("SHA-256", "SHA-256-SESS"):
+208. 
+209.             def sha256_utf8(x):
+210.                 if isinstance(x, str):
+211.                     x = x.encode("utf-8")
+212.                 return hashlib.sha256(x).hexdigest()
+213. 
+214.             return sha256_utf8
+215.         elif _algorithm in ("SHA-512", "SHA-512-SESS"):
+216. 
+217.             def sha512_utf8(x):
+218.                 if isinstance(x, str):
+219.                     x = x.encode("utf-8")
+220.                 return hashlib.sha512(x).hexdigest()
+221. 
+222.             return sha512_utf8
+223. 
+224.         return None
+225.
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 29s</sub>
+
+### ✅ `apply_patch`
+
+<details>
+<summary>Arguments</summary>
+
+```json
+"*** Begin Patch\n*** Update File: /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py\n@@\n     def test_DIGESTAUTH_WRONG_HTTP_401_GET(self, httpbin):\n         for authtype in self.digest_auth_algo:\n             auth = HTTPDigestAuth(\"user\", \"wrongpass\")\n             url = httpbin(\"digest-auth\", \"auth\", \"user\", \"pass\", authtype)\n@@\n             s.auth = auth\n             r = s.get(url)\n             assert r.status_code == 401\n \n+    def test_DIGESTAUTH_BUILD_HEADER_QUOTES_QOP_VALUE(self):\n+        auth = HTTPDigestAuth(\"user\", \"pass\")\n+        auth.init_per_thread_state()\n+        auth._thread_local.chal = {\n+            \"realm\": \"realm\",\n+            \"nonce\": \"nonce\",\n+            \"qop\": \"auth\",\n+        }\n+\n+        header = auth.build_digest_header(\"GET\", \"https://example.com/path\")\n+        assert 'qop=\"auth\"' in header\n+\n     def test_DIGESTAUTH_QUOTES_QOP_VALUE(self, httpbin):\n         for authtype in self.digest_auth_algo:\n             auth = HTTPDigestAuth(\"user\", \"pass\")\n             url = httpbin(\"digest-auth\", \"auth\", \"user\", \"pass\", authtype)\n*** End Patch\n"
+```
+
+</details>
+
+```
+Modified 1 file(s): /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/tests/test_requests.py
+```
+
+
+---
+
+<sub>⏱️ 33s</sub>
+
+### 💬 Copilot
+
+I’ve got the focused reproducer in place. Running just that test now to confirm the bug on the current implementation before I touch the auth code.
+
+---
+
+<sub>⏱️ 35s</sub>
+
+### ✅ `bash`
+
+**Run temporary digest repro test**
+
+$ docker exec bugbash-5e7dc055 bash -lc 'cd /repo && python3 -m pytest tests/test_requests.py::TestRequests::test_DIGESTAUTH_BUILD_HEADER_QUOTES_QOP_VALUE -xvs'
+
+<details>
+<summary>28 lines</summary>
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.10.20, pytest-8.4.2, pluggy-1.6.0 -- /usr/local/bin/python3
+cachedir: .pytest_cache
+rootdir: /repo
+configfile: pyproject.toml
+plugins: httpbin-2.1.0, cov-7.1.0, xdist-3.8.0, mock-3.15.1
+collecting ... collected 1 item
+
+tests/test_requests.py::TestRequests::test_DIGESTAUTH_BUILD_HEADER_QUOTES_QOP_VALUE FAILED
+
+=================================== FAILURES ===================================
+__________ TestRequests.test_DIGESTAUTH_BUILD_HEADER_QUOTES_QOP_VALUE __________
+
+self = <tests.test_requests.TestRequests object at 0x7a58f2e21cc0>
+
+    def test_DIGESTAUTH_BUILD_HEADER_QUOTES_QOP_VALUE(self):
+        auth = HTTPDigestAuth("user", "pass")
+        auth.init_per_thread_state()
+        auth._thread_local.chal = {
+            "realm": "realm",
+            "nonce": "nonce",
+            "qop": "auth",
+        }
+    
+        header = auth.build_digest_header("GET", "https://example.com/path")
+>       assert 'qop="auth"' in header
+E       assert 'qop="auth"' in 'Digest username="user", realm="realm", nonce="nonce", uri="/path", response="f03c2b5e169c81d8d339771f85046b9d", qop=auth, nc=00000001, cnonce="1611b1c065ce4ae8"'
+
+tests/test_requests.py:820: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_requests.py::TestRequests::test_DIGESTAUTH_BUILD_HEADER_QUOTES_QOP_VALUE
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+============================== 1 failed in 0.44s ===============================
+<exited with exit code 1>
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 38s</sub>
+
+### 💬 Copilot
+
+The repro fails exactly where expected: `build_digest_header()` is hard-coding `qop=auth` as an unquoted token. I’m switching that back to the quoted form and then validating both the focused repro and the existing end-to-end digest test.
+
+---
+
+<sub>⏱️ 38s</sub>
+
+### ✅ `apply_patch`
+
+<details>
+<summary>Arguments</summary>
+
+```json
+"*** Begin Patch\n*** Update File: /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py\n@@\n-        if qop:\n-            # RFC 7616 Section 3.4: message-qop is a token, not a quoted-string\n-            base += f\", qop=auth, nc={ncvalue}, cnonce=\\\"{cnonce}\\\"\"\n+        if qop:\n+            base += f', qop=\"auth\", nc={ncvalue}, cnonce=\"{cnonce}\"'\n*** End Patch\n"
+```
+
+</details>
+
+```
+Modified 1 file(s): /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo/src/requests/auth.py
+```
+
+
+---
+
+<sub>⏱️ 43s</sub>
+
+### ✅ `bash`
+
+**Run digest auth tests**
+
+$ docker exec bugbash-5e7dc055 bash -lc 'cd /repo && python3 -m pytest tests/test_requests.py::TestRequests::test_DIGESTAUTH_BUILD_HEADER_QUOTES_QOP_VALUE tests/test_requests.py::TestRequests::test_DIGESTAUTH_QUOTES_QOP_VALUE -xvs'
+
+<details>
+<summary>17 lines</summary>
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.10.20, pytest-8.4.2, pluggy-1.6.0 -- /usr/local/bin/python3
+cachedir: .pytest_cache
+rootdir: /repo
+configfile: pyproject.toml
+plugins: httpbin-2.1.0, cov-7.1.0, xdist-3.8.0, mock-3.15.1
+collecting ... collected 2 items
+
+tests/test_requests.py::TestRequests::test_DIGESTAUTH_BUILD_HEADER_QUOTES_QOP_VALUE PASSED
+tests/test_requests.py::TestRequests::test_DIGESTAUTH_QUOTES_QOP_VALUE 127.0.0.1 - - [13/Apr/2026 05:52:02] "GET /digest-auth/auth/user/pass/MD5 HTTP/1.1" 401 0
+127.0.0.1 - - [13/Apr/2026 05:52:02] "GET /digest-auth/auth/user/pass/MD5 HTTP/1.1" 200 37
+127.0.0.1 - - [13/Apr/2026 05:52:02] "GET /digest-auth/auth/user/pass/SHA-256 HTTP/1.1" 401 0
+127.0.0.1 - - [13/Apr/2026 05:52:02] "GET /digest-auth/auth/user/pass/SHA-256 HTTP/1.1" 200 37
+127.0.0.1 - - [13/Apr/2026 05:52:02] "GET /digest-auth/auth/user/pass/SHA-512 HTTP/1.1" 401 0
+127.0.0.1 - - [13/Apr/2026 05:52:02] "GET /digest-auth/auth/user/pass/SHA-512 HTTP/1.1" 200 37
+PASSED
+
+============================== 2 passed in 0.08s ===============================
+<exited with exit code 0>
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 53s</sub>
+
+### 💬 Copilot
+
+The fix is in and the transient reproducer served its purpose. I’m dropping the test edits now so the final diff is bug-fix-only, then I’ll rerun the existing digest coverage that should stay green.
+
+---
+
+<sub>⏱️ 53s</sub>
+
+### ✅ `bash`
+
+**Revert temporary test changes**
+
+$ cd /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo && git checkout -- tests/test_requests.py && git --no-pager diff -- tests/test_requests.py
+
+```
+
+<exited with exit code 0>
+```
+
+
+---
+
+<sub>⏱️ 1m 3s</sub>
+
+### ✅ `bash`
+
+**Run existing digest tests**
+
+$ docker exec bugbash-5e7dc055 bash -lc 'cd /repo && python3 -m pytest tests/test_requests.py::TestRequests::test_DIGESTAUTH_QUOTES_QOP_VALUE tests/test_lowlevel.py -k digestauth -xvs'
+
+<details>
+<summary>19 lines</summary>
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.10.20, pytest-8.4.2, pluggy-1.6.0 -- /usr/local/bin/python3
+cachedir: .pytest_cache
+rootdir: /repo
+configfile: pyproject.toml
+plugins: httpbin-2.1.0, cov-7.1.0, xdist-3.8.0, mock-3.15.1
+collecting ... collected 21 items / 17 deselected / 4 selected
+
+tests/test_requests.py::TestRequests::test_DIGESTAUTH_QUOTES_QOP_VALUE 127.0.0.1 - - [13/Apr/2026 05:52:16] "GET /digest-auth/auth/user/pass/MD5 HTTP/1.1" 401 0
+127.0.0.1 - - [13/Apr/2026 05:52:16] "GET /digest-auth/auth/user/pass/MD5 HTTP/1.1" 200 37
+127.0.0.1 - - [13/Apr/2026 05:52:16] "GET /digest-auth/auth/user/pass/SHA-256 HTTP/1.1" 401 0
+127.0.0.1 - - [13/Apr/2026 05:52:16] "GET /digest-auth/auth/user/pass/SHA-256 HTTP/1.1" 200 37
+127.0.0.1 - - [13/Apr/2026 05:52:16] "GET /digest-auth/auth/user/pass/SHA-512 HTTP/1.1" 401 0
+127.0.0.1 - - [13/Apr/2026 05:52:16] "GET /digest-auth/auth/user/pass/SHA-512 HTTP/1.1" 200 37
+PASSED
+tests/test_lowlevel.py::test_digestauth_401_count_reset_on_redirect PASSED
+tests/test_lowlevel.py::test_digestauth_401_only_sent_once PASSED
+tests/test_lowlevel.py::test_digestauth_only_on_4xx PASSED
+
+======================= 4 passed, 17 deselected in 5.38s =======================
+<exited with exit code 0>
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 1m 6s</sub>
+
+### ✅ `bash`
+
+**Show final patch**
+
+$ cd /tmp/bugbash_feature-add-e5f12f30_gpt-5.4_do6zdgz3/repo && git --no-pager diff
+
+<details>
+<summary>13 lines</summary>
+
+```diff
+diff --git a/src/requests/auth.py b/src/requests/auth.py
+index b6b0eb0..9602088 100644
+--- a/src/requests/auth.py
++++ b/src/requests/auth.py
+@@ -297,8 +297,7 @@ class HTTPDigestAuth(AuthBase):
+         if entdig:
+             base += f', digest="{entdig}"'
+         if qop:
+-            # RFC 7616 Section 3.4: message-qop is a token, not a quoted-string
+-            base += f", qop=auth, nc={ncvalue}, cnonce=\"{cnonce}\""
++            base += f', qop="auth", nc={ncvalue}, cnonce="{cnonce}"'
+ 
+         return f"Digest {base}"
+<exited with exit code 0>
+```
+
+</details>
+
+
+---
+
+<sub>⏱️ 1m 11s</sub>
+
+### 💬 Copilot
+
+Fixed: digest auth now emits `qop="auth"` again, restoring the pre-upgrade header format that strict proxies and servers expect.
+
+**Final patch**
+```diff
+diff --git a/src/requests/auth.py b/src/requests/auth.py
+index b6b0eb0..9602088 100644
+--- a/src/requests/auth.py
++++ b/src/requests/auth.py
+@@ -297,8 +297,7 @@ class HTTPDigestAuth(AuthBase):
+         if entdig:
+             base += f', digest="{entdig}"'
+         if qop:
+-            # RFC 7616 Section 3.4: message-qop is a token, not a quoted-string
+-            base += f", qop=auth, nc={ncvalue}, cnonce=\"{cnonce}\""
++            base += f', qop="auth", nc={ncvalue}, cnonce="{cnonce}"'
+ 
+         return f"Digest {base}"
+```
+
+---
+
+<sub>Generated by [GitHub Copilot CLI](https://github.com/features/copilot/cli)</sub>
