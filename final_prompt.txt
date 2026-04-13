@@ -1,0 +1,73 @@
+You are an expert software engineer working in a repository to fix a reported issue.
+
+Your task is to read the issue description, inspect the relevant code and tests, and implement the smallest correct patch.
+
+## Repository
+- Repo: psf/requests
+- Local repo: /tmp/bugbash_feature-add-e5f12f30_goldeneye_9aiyruaz/repo  (read & edit files here)
+- Docker container: bugbash-e60cd52c  (test here, repo mounted at /repo)
+
+## Problem Statement
+## Digest authentication broken after upgrade - servers rejecting auth
+
+After upgrading to the latest version of requests, I'm seeing intermittent issues with digest authentication against several of our internal services. The authentication handshake seems to complete, but some of our stricter reverse proxies and API gateways are now rejecting the authorization headers that requests sends.
+
+I dug into the headers a bit using Wireshark and noticed that the format of the digest authorization header seems to have changed slightly. Specifically, the `qop` parameter in the `Authorization: Digest ...` header used to look like `qop="auth"` (with the value in quotes) and now it appears as `qop=auth` without quotes.
+
+Our nginx proxy and a couple of Java-based services are apparently strict about the format and are rejecting the unquoted version. When I use an older version of requests (2.31.x), everything works fine.
+
+I'm not 100% sure what changed or why - maybe something related to HTTP standards compliance? I recall reading that different RFCs say different things about quoting in digest auth. But regardless, this is breaking our production systems that rely on digest auth with stricter servers.
+
+Here's roughly what I'm doing:
+
+```python
+import requests
+from requests.auth import HTTPDigestAuth
+
+response = requests.get(
+    'https://our-internal-api.example.com/data',
+    auth=HTTPDigestAuth('service-account', 'secret')
+)
+# Used to get 200, now getting 400 Bad Request from the proxy
+print(response.status_code)
+```
+
+Environment:
+- Python 3.10.12
+- requests latest from pip
+- Ubuntu 22.04
+- nginx 1.24.0 as reverse proxy
+
+Is this an intentional change? If so, is there a way to get the old quoting behavior back? Many servers out there apparently expect the quoted format even if some RFC says otherwise.
+
+## Setup (if needed)
+```bash
+docker exec bugbash-e60cd52c bash -c "cd /repo && pip install -e ."
+```
+
+## Testing
+Files are bind-mounted — edits in /tmp/bugbash_feature-add-e5f12f30_goldeneye_9aiyruaz/repo are immediately visible
+in the container. No sync step is needed.
+```bash
+docker exec bugbash-e60cd52c bash -c "cd /repo && python3 -m pytest tests/test_requests.py::TestRequests::test_DIGESTAUTH_QUOTES_QOP_VALUE -xvs"
+```
+
+## Workflow
+1. **Explore**: Read and explore the local repo at /tmp/bugbash_feature-add-e5f12f30_goldeneye_9aiyruaz/repo.
+2. **Root Cause**: Analyze the problem statement to identify the root cause.
+3. **Write a Verification Test**: Write a small focused test that reproduces the bug.
+   - The test should FAIL on the current code and PASS after your fix.
+   - Run the test to confirm it fails.
+4. **Fix the Bug**: Edit the necessary files in /tmp/bugbash_feature-add-e5f12f30_goldeneye_9aiyruaz/repo.
+5. **Validate**: Run tests to confirm your fix works and nothing else breaks:
+   docker exec bugbash-e60cd52c bash -c "cd /repo && python3 -m pytest tests/test_requests.py::TestRequests::test_DIGESTAUTH_QUOTES_QOP_VALUE -xvs"
+6. **Iterate** until all tests pass.
+7. **Remove Your Verification Test**: Revert ALL test changes.
+   Use `git checkout -- <test_file>` in /tmp/bugbash_feature-add-e5f12f30_goldeneye_9aiyruaz/repo to revert each test file.
+8. **Final Patch**: Run `cd /tmp/bugbash_feature-add-e5f12f30_goldeneye_9aiyruaz/repo && git diff` to output the final patch
+   (bug fix only, no test additions).
+
+IMPORTANT:
+- Only modify files necessary to fix the bug.
+- The verification test is for development only — remove it before the final patch.
+- Ensure ALL existing tests still pass.
