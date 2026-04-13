@@ -297,8 +297,7 @@ class HTTPDigestAuth(AuthBase):
         if entdig:
             base += f', digest="{entdig}"'
         if qop:
-            # RFC 7616 Section 3.4: message-qop is a token, not a quoted-string
-            base += f", qop=auth, nc={ncvalue}, cnonce=\"{cnonce}\""
+            base += f', qop="auth", nc={ncvalue}, cnonce="{cnonce}"'
 
         return f"Digest {base}"
 
